@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Дашборд Продавца</title>
+    <style>
+        body { font-family: sans-serif; padding: 40px; background: #f4f7f6; }
+        .container { max-width: 900px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .stats { display: flex; gap: 15px; margin-bottom: 30px; }
+        .stat-card { flex: 1; padding: 20px; background: #e9ecef; border-radius: 8px; text-align: center; border-bottom: 4px solid #ccc; }
+        .stat-card.blue { border-bottom-color: #007bff; }
+        .stat-card.orange { border-bottom-color: #fd7e14; }
+        .stat-card.green { border-bottom-color: #28a745; }
+        .stat-card h2 { margin: 0; font-size: 32px; color: #333; }
+        .stat-card p { margin: 5px 0 0; color: #666; font-size: 14px; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid #ddd; }
+        th { background-color: #f8f9fa; }
+        ul { list-style: none; padding: 0; }
+        li { padding: 10px; border-bottom: 1px solid #eee; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h1>📊 Smoke-Test Дашборд</h1>
+            <button onclick="clearStats()" style="background: #dc3545; color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; font-weight: bold;">🗑 Очистить статистику</button>
+        </div>
+        
+        <div class="stats">
+            <div class="stat-card blue">
+                <h2 id="views-count">0</h2>
+                <p>1. Просмотров сайта</p>
+            </div>
+            <div class="stat-card orange">
+                <h2 id="clicks-count">0</h2>
+                <p>2. Нажали «Купить»</p>
+                <p><small>CTR: <span id="ctr-percent" style="font-weight:bold;">0%</span></small></p>
+            </div>
+            <div class="stat-card green">
+                <h2 id="leads-count">0</h2>
+                <p>3. Оставили email</p>
+                <p><small>Из клика в лид: <span id="cr-percent" style="font-weight:bold;">0%</span></small></p>
+            </div>
+        </div>
+
+        <h3>Аналитика по источникам:</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Источник</th>
+                    <th>Просмотры</th>
+                    <th>Клики</th>
+                    <th>Лиды</th>
+                    <th>CTR</th>
+                    <th>CR (Конверсия)</th>
+                </tr>
+            </thead>
+            <tbody id="sources-table">
+                <!-- Сюда вставятся данные -->
+            </tbody>
+        </table>
+
+        <h3>Собранные контакты:</h3>
+        <ul id="emails-list">Загрузка...</ul>
+    </div>
+
+    <script>
+        async function loadStats() {
+            const response = await fetch('http://127.0.0.1:8000/api/stats');
+            const data = await response.json();
+            
+            document.getElementById('views-count').innerText = data.total_views;
+            document.getElementById('clicks-count').innerText = data.total_clicks;
+            document.getElementById('leads-count').innerText = data.total_leads;
+            document.getElementById('ctr-percent').innerText = data.ctr + '%';
+            document.getElementById('cr-percent').innerText = data.conversion + '%';
+            
+            // Заполняем таблицу источников
+            const tbody = document.getElementById('sources-table');
+            tbody.innerHTML = '';
+            data.sources.forEach(src => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><strong>${src.name}</strong></td>
+                    <td>${src.views}</td>
+                    <td>${src.clicks}</td>
+                    <td>${src.leads}</td>
+                    <td>${src.ctr}%</td>
+                    <td>${src.cr}%</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Заполняем email
+            const list = document.getElementById('emails-list');
+            list.innerHTML = '';
+            if (data.emails.length === 0) {
+                list.innerHTML = '<li>Пока пусто</li>';
+            } else {
+                data.emails.reverse().forEach(email => {
+                    const li = document.createElement('li');
+                    li.innerText = email;
+                    list.appendChild(li);
+                });
+            }
+        }
+        
+        loadStats();
+
+        // ВОТ СЮДА ВСТАВЛЯЕМ НОВУЮ ФУНКЦИЮ
+        async function clearStats() {
+            if (!confirm("Вы уверены, что хотите удалить ВСЕ собранные данные? Это действие нельзя отменить!")) {
+                return;
+            }
+            await fetch('http://127.0.0.1:8000/api/stats/clear', {
+                method: 'DELETE'
+            });
+            loadStats();
+            alert("Статистика очищена!");
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Тестовый магазин</title>
+    <style>
+        /* Стили сайта продавца (он делает их сам в своем конструкторе) */
+        body { font-family: sans-serif; text-align: center; padding: 50px; }
+        .buy-btn { padding: 15px 30px; font-size: 20px; background: #28a745; color: white; border: none; cursor: pointer; border-radius: 5px; text-decoration: none; display: inline-block; margin: 10px;}
+        
+        /* Стили НАШЕЙ модалки */
+        #smoke-modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 9999; }
+        #smoke-modal { background: white; padding: 30px; border-radius: 10px; max-width: 400px; text-align: center; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        #smoke-modal input, #smoke-modal textarea { width: 90%; padding: 10px; margin: 15px 0; border: 1px solid #ccc; border-radius: 5px; font-family: inherit; }
+        #smoke-modal button { padding: 10px 20px; background: #007bff; color: white; border: none; cursor: pointer; border-radius: 5px; font-size: 16px; }
+    </style>
+</head>
+<body>
+
+    <h1>Супер-робот для уборки</h1>
+    <p>Нажмите кнопку ниже, чтобы оформить предзаказ.</p>
+    
+    <!-- САМАЯ ОБЫЧНАЯ КНОПКА, БЕЗ НАШИХ АТРИБУТОВ -->
+    <button class="buy-btn">Купить за $99</button>
+    
+    <!-- Даже обычная ссылка с нужным текстом сработает -->
+    <a href="/cart" class="buy-btn">Добавить в корзину</a>
+
+    <!-- НАША МОДАЛКА (Скрыта по умолчанию) -->
+    <div id="smoke-modal-overlay">
+        <div id="smoke-modal">
+            <h3>Ой, первая партия уже раскуплена! 🚀</h3>
+            <p>Оставьте свой email, и мы дадим вам скидку 20%, когда товар снова появится в наличии.</p>
+            <input type="email" id="smoke-email" placeholder="Ваш e-mail" required>
+            <textarea id="smoke-comment" placeholder="Какого цвета или размера вы хотели бы товар? (опционально)" rows="3"></textarea>
+            <button id="smoke-submit">Получить скидку</button>
+            <p id="smoke-msg" style="color: green; display: none; margin-top: 10px;">Записали! Мы свяжемся с вами.</p>
+        </div>
+    </div>
+
+    <!-- НАШ ТРЕКИНГОВЫЙ СКРИПТ (No-Code Версия) -->
+    <script>
+        // === НАСТРОЙКИ ДЛЯ ПРОДАВЦА (Он меняет только этот блок) ===
+        const SMOKE_CONFIG = {
+            hypothesis_id: "robot-cleaner-nocode", // Название товара/гипотезы
+            trigger_words: ["купить", "buy", "предзаказ", "заказать", "корзин"] // Магические слова
+        };
+        // =========================================================
+
+        const baseUrl = "http://127.0.0.1:8000";
+        const urlParams = new URLSearchParams(window.location.search);
+        const utmSource = urlParams.get('utm_source') || 'direct';
+
+        // 1. Отправляем Просмотр сайта
+        fetch(`${baseUrl}/track/view`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ hypothesis_id: SMOKE_CONFIG.hypothesis_id, source: utmSource })
+        });
+
+        // 2. NO-CODE МАГИЯ: Ищем все кнопки и ссылки на странице
+        const allInteractables = document.querySelectorAll('button, a, input[type="button"], input[type="submit"]');
+        
+        allInteractables.forEach(el => {
+            // Читаем текст внутри кнопки (в нижнем регистре)
+            const text = (el.innerText || el.value || "").toLowerCase();
+            
+            // Проверяем, есть ли в тексте хоть одно слово из настроек
+            const isTrigger = SMOKE_CONFIG.trigger_words.some(word => text.includes(word));
+            
+            if (isTrigger) {
+                // Если слово найдено, вешаем наш перехватчик
+                el.addEventListener('click', async (e) => {
+                    e.preventDefault(); // Блокируем стандартный переход или добавление в корзину
+                    
+                    document.getElementById('smoke-modal-overlay').style.display = 'flex';
+                    
+                    await fetch(`${baseUrl}/track/click`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ hypothesis_id: SMOKE_CONFIG.hypothesis_id, source: utmSource })
+                    });
+                });
+            }
+        });
+
+        // 3. Ловим отправку email и комментария
+        document.getElementById('smoke-submit').addEventListener('click', async () => {
+            const emailInput = document.getElementById('smoke-email').value;
+            const commentInput = document.getElementById('smoke-comment').value;
+
+            if (!emailInput.includes('@')) {
+                alert("Введите корректный email!");
+                return;
+            }
+
+            await fetch(`${baseUrl}/track/lead`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    hypothesis_id: SMOKE_CONFIG.hypothesis_id, 
+                    email: emailInput, 
+                    comment: commentInput,
+                    source: utmSource 
+                })
+            });
+
+            document.getElementById('smoke-email').style.display = 'none';
+            document.getElementById('smoke-comment').style.display = 'none'; 
+            document.getElementById('smoke-submit').style.display = 'none';
+            document.getElementById('smoke-msg').style.display = 'block';
+            
+            setTimeout(() => {
+                document.getElementById('smoke-modal-overlay').style.display = 'none';
+            }, 3000);
+        });
+
+        // Закрытие модалки по клику на фон
+        document.getElementById('smoke-modal-overlay').addEventListener('click', (e) => {
+            if(e.target.id === 'smoke-modal-overlay') e.target.style.display = 'none';
+        });
+    </script>
+</body>
+</html>
